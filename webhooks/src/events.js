@@ -15,6 +15,11 @@ export const EVENT_TYPES = [
   { label: "Post published", value: "post.published" },
   { label: "Post unpublished", value: "post.unpublished" },
   { label: "Post deleted", value: "post.deleted" },
+  { label: "Event created", value: "event.created" },
+  { label: "Event updated (live version changed)", value: "event.updated" },
+  { label: "Event published", value: "event.published" },
+  { label: "Event unpublished", value: "event.unpublished" },
+  { label: "Event deleted", value: "event.deleted" },
   { label: "Form submitted", value: "form.submitted" },
   { label: "Media uploaded", value: "media.uploaded" },
 ];
@@ -22,15 +27,15 @@ export const TEST_EVENT = "webhook.test";
 export const DEFAULT_EVENTS = ["page.published", "page.unpublished", "page.deleted", "post.published", "post.unpublished", "post.deleted"];
 
 // The collections this plugin watches, and the word each goes by in an event type. A collection that is not installed (the
-// posts plugin) is simply not instrumented.
-export const WATCHED = { pages: "page", posts: "post", "form-submissions": "form", media: "media" };
-const HAS_DRAFTS = new Set(["pages", "posts"]);
+// posts or events plugin) is simply not instrumented. Sign-ups and ticket orders are people's details and are not watched.
+export const WATCHED = { pages: "page", posts: "post", events: "event", "form-submissions": "form", media: "media" };
+export const HAS_DRAFTS = new Set(["pages", "posts", "events"]);
 
 const statusOf = (doc) => doc?._status;
 
 // Which events a save represents.
 //
-// Pages and posts have drafts, and visitors only see the live (published) version, so an event describes the live site:
+// Pages, posts and events have drafts, and visitors only see the live (published) version, so an event describes the live site:
 //  - creating one is `created` (also `published` when it is created already published);
 //  - a "Save draft" or an autosave changes nothing visitors see and sends nothing;
 //  - publishing what was a draft is `published` (not also `updated`); taking a published one down is `unpublished`;

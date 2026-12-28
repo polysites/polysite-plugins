@@ -191,6 +191,7 @@ test("a form submission is 'submitted' once and media is 'uploaded' once; edits 
   assert.deepEqual(eventTypesFor({ collection: "form-submissions", operation: "update", doc: { id: 1 } }), []);
   assert.deepEqual(eventTypesFor({ collection: "media", operation: "create", doc: { id: 1 } }), ["media.uploaded"]);
   assert.deepEqual(eventTypesFor({ collection: "media", operation: "update", doc: { id: 1 } }), []);
+  for (const collection of ["event-rsvps", "event-orders"]) assert.deepEqual(eventTypesFor({ collection, operation: "create", doc: { id: 1 } }), [], "people's details send nothing");
   assert.deepEqual(eventTypesFor({ collection: "redirects", operation: "create", doc: { id: 1 } }), []);
 });
 
@@ -199,7 +200,8 @@ test("every event type the hooks can produce is one an admin can choose", () => 
   const produced = [
     ...eventTypesFor({ collection: "pages", operation: "create", doc: page("published") }),
     ...eventTypesFor({ collection: "posts", operation: "create", doc: page("published") }),
-    ...["pages", "posts"].flatMap((collection) => [
+    ...eventTypesFor({ collection: "events", operation: "create", doc: page("published") }),
+    ...["pages", "posts", "events"].flatMap((collection) => [
       ...eventTypesFor({ collection, operation: "update", doc: page("published"), liveStatus: "draft" }),
       ...eventTypesFor({ collection, operation: "update", doc: page("draft"), liveStatus: "published" }),
       ...eventTypesFor({ collection, operation: "update", doc: page("published"), liveStatus: "published" }),

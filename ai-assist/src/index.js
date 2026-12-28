@@ -7,10 +7,10 @@ import { createService } from "./service.js";
 //  - OFF until a Super Admin switches it on and ticks the sites (collections.js); the box does not appear otherwise;
 //  - every result is a suggestion the editor accepts into the open form; the only record it creates is a DRAFT page, as the signed-in person;
 //  - the model call goes through a provider interface (providers/), Anthropic by default; the key comes from the environment or is stored encrypted;
-//  - a `ui` field (no column, no table) puts the box on pages, posts and media; the plugin adds nothing else to any core collection;
+//  - a `ui` field (no column, no table) puts the box on pages, posts, events and media; the plugin adds nothing else to any core collection;
 //  - own tables only (ai_assist_settings, ai_assist_settings_rels, ai_assist_usage). Removing the plugin deletes nothing.
 const PANEL = "../../../plugins/ai-assist/src/admin/AiPanel#AiPanel";
-const WITH_BOX = new Set(["pages", "posts", "media"]);
+const WITH_BOX = new Set(["pages", "posts", "events", "media"]);
 
 const box = { name: "aiAssist", type: "ui", admin: { components: { Field: PANEL } } };
 

@@ -11,9 +11,9 @@ const json = (body, status = 200) => Response.json(body, { status, headers: { "C
 
 // Which collections each action may touch. The text and image of anything else are never read: this list is the whole reach of the plugin.
 export const TARGETS = {
-  rewrite: ["pages", "posts"],
-  seo: ["pages", "posts"],
-  translate: ["pages", "posts"],
+  rewrite: ["pages", "posts", "events"],
+  seo: ["pages", "posts", "events"],
+  translate: ["pages", "posts", "events"],
   alt: ["media"],
   page: ["pages"],
 };

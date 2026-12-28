@@ -1,4 +1,4 @@
-import { buildEvent, canonicalEvent, SLUGS, TASK_SLUG, TEST_EVENT } from "./events.js";
+import { buildEvent, canonicalEvent, HAS_DRAFTS, SLUGS, TASK_SLUG, TEST_EVENT } from "./events.js";
 import { cutoffDate, decideAfterFailure, DISABLE_AFTER, isRetryable } from "./policy.js";
 import { DeliveryError, postJson } from "./request.js";
 import { signedHeaders } from "./sign.js";
@@ -38,12 +38,12 @@ export async function queueDelivery({ payload, req, endpoint, event, isTest = fa
   return delivery;
 }
 
-// The public address of a page or post, once the core's URL index knows it. Best effort and read-only: no entry (a media file,
+// The public address of a page, post or event, once the core's URL index knows it. Best effort and read-only: no entry (a media file,
 // a form, a deleted page) simply means no link.
 async function publicUrlOf(payload, event) {
   const { collection, id } = event.data ?? {};
   const domain = event.site?.domain;
-  if (!domain || !id || !["pages", "posts"].includes(collection) || event.type.endsWith(".deleted")) return null;
+  if (!domain || !id || !HAS_DRAFTS.has(collection) || event.type.endsWith(".deleted")) return null;
   try {
     const found = await payload.find({
       collection: "site-urls",

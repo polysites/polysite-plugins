@@ -52,7 +52,7 @@ Pages have an **Address in this language** field (below the shared **Address**).
 
 ## Machine translation (optional, off by default)
 
-A **Translate** button on pages and posts translates the page you are on from the site's default language into another language and saves it as a draft. It is off until two things are true:
+A **Translate** button on pages, posts and events translates the page you are on from the site's default language into another language and saves it as a draft. It is off until two things are true:
 
 1. the server has a provider, set in its environment (never in the database or git):
 

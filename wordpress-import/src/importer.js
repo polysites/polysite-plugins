@@ -18,7 +18,7 @@ import { readWxr } from "./wxr.js";
 //   store.lastTouched(collection, id)  ms timestamp of the latest edit, drafts included
 //   store.findDocBySlug(collection, slug)
 //   store.create(collection, data, { draft })  /  store.update(collection, id, data, { draft })   -> document
-//   store.createMedia({ buffer, mimetype, filename, alt }) -> id      store.mediaExists(id)
+//   store.createMedia({ buffer, mimetype, filename, alt }) -> id
 //   store.findRedirect(fromPath) / store.saveRedirect(id | null, data)
 //   store.getNav() / store.setNav(items)
 //   store.log(rows)                    store.setProgress(patch)
@@ -431,8 +431,10 @@ export async function runImport({ openStream, options, store, onProgress, should
     let result;
     try {
       const row = await store.findMap("media", `${sourceHost}|${mapKey}`);
-      if (row && (await store.mediaExists(row.docId))) {
-        result = { id: row.docId };
+      // The id comes from the document: the map keeps it as text, and the database refuses text for a picture's id.
+      const known = row ? await store.getDoc("media", row.docId) : null;
+      if (known) {
+        result = { id: known.id };
       } else {
         const stripped = src.replace(/-\d{2,4}x\d{2,4}(\.[a-z0-9]+)(\?.*)?$/i, "$1");
         const candidates = att ? [att.url] : stripped !== src ? [stripped, src] : [src];

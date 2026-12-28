@@ -43,12 +43,13 @@ Only **Super Admins** manage webhooks, because a destination URL and a secret ar
 | `page.updated`, `post.updated` | A live page or post is saved and stays live (also a saved page that isn't live yet). |
 | `page.unpublished`, `post.unpublished` | A live page or post is taken down. |
 | `page.deleted`, `post.deleted` | It is deleted. |
+| `event.created`, `event.published`, `event.updated`, `event.unpublished`, `event.deleted` | The same five for an event of the events plugin. Sign-ups and ticket orders send nothing. |
 | `form.submitted` | A visitor submits a form. **Ids only**: the form and the submission, never the answers. |
 | `media.uploaded` | A file is uploaded. |
 | `webhook.test` | You click **Send test event**. Always sent to that endpoint, never counted as a failure. |
 
 Events describe the **live site**: saving a draft (or an autosave) of a page sends nothing, and publishing sends
-`published`, not `updated` as well. `post.*` events exist only when the posts plugin is installed.
+`published`, not `updated` as well. `post.*` needs the posts plugin and `event.*` the events plugin.
 
 A message looks like this (`POST`, `Content-Type: application/json`):
 
@@ -68,7 +69,7 @@ A message looks like this (`POST`, `Content-Type: application/json`):
 }
 ```
 
-- `publicUrl` is present for pages and posts that have a public address, otherwise `null`. For a deleted item `adminUrl` is the
+- `publicUrl` is present for pages, posts and events that have a public address, otherwise `null`. For a deleted item `adminUrl` is the
   list, because the item is gone.
 - A `form.submitted` message has `data: { collection: "form-submissions", id, formId, adminUrl, publicUrl: null }`. Nothing else.
 - There is no user, email address, page body or form answer in any message. The message is built field by field from a fixed

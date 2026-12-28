@@ -5,8 +5,11 @@
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "main": "src/index.js",
+  "overrides": {
+    "@modelcontextprotocol/sdk": "1.32.0"
+  },
   "dependencies": {
-    "@payloadcms/plugin-mcp": "3.90.2",
+    "@payloadcms/plugin-mcp": "3.97.0",
     "typescript": "^6.0.3",
     "zod": "^3.25.50"
   }

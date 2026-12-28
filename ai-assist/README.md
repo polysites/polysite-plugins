@@ -33,7 +33,7 @@ The box shows only what the person may do: they need permission to *update* what
 ## What is sent, and what is not
 
 - Only the text you are working on, your instruction, and for alt text the image. Nothing is read in the background, nothing in bulk.
-- **Never** form submissions, privacy requests, users, API keys or another site's content: the plugin only reaches pages, posts and media.
+- **Never** form submissions, privacy requests, users, API keys or another site's content: the plugin only reaches pages, posts, events and media (never the people who signed up for an event).
 - Email addresses and phone-like numbers are masked as `[email]` and `[phone]` before sending (setting **Mask email addresses and phone numbers**, on by default).
 - Page text is passed to the model as data, with an instruction not to follow anything inside it. Answers are read as JSON and checked; they are never run, and a page plan that does not fit the site's blocks is refused.
 - **The usage log never holds the text or the answer**: only who, which site, which action, the model and the token counts, kept for 90 days (**Administration → AI assist use**).
@@ -77,7 +77,7 @@ Streaming replies; rewriting a selection inside the rich-text editor (a suggesti
 ## For developers
 
 ```text
-src/index.js            the plugin: adds the box (a ui field, no column) to pages, posts and media, the settings global, the usage collection, four endpoints
+src/index.js            the plugin: adds the box (a ui field, no column) to pages, posts, events and media, the settings global, the usage collection, four endpoints
 src/service.js          the endpoints: status, run, usage, test; every rule (site, role, limits, targets) lives here
 src/actions.js          one function per action: builds the request, reads and checks the answer
 src/prompts.js          the prompts and answer shapes; site text is wrapped as data

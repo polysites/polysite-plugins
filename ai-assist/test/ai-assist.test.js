@@ -247,9 +247,9 @@ test("service: off by default, off for unticked sites, off for roles without the
   assert.equal(res.status, 401);
 });
 
-test("service: only pages, posts and media are reachable", async () => {
+test("service: only pages, posts, events and media are reachable", async () => {
   const svc = service([]);
-  for (const collection of ["form-submissions", "users", "privacy-requests"]) {
+  for (const collection of ["form-submissions", "users", "privacy-requests", "event-rsvps", "event-orders"]) {
     const res = await svc.run(req(fakePayload({ settings: on }), editor, { action: "rewrite", siteId: 1, collection, text: "a", instruction: "b" }));
     assert.equal(res.status, 400);
   }

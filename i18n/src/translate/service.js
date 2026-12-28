@@ -9,7 +9,7 @@ import { planTranslation, totalCharacters } from "./walk.js";
 // it reviewed. Nothing here ever sends a form submission, a user or anything outside the one document.
 
 export const MT_SLUG = "machine-translations";
-export const TRANSLATABLE = ["pages", "posts"];
+export const TRANSLATABLE = ["pages", "posts", "events"];
 
 // Payload's own APIError is not importable from a plugin; these two properties are what its error handler reads for a clean 4xx.
 const problem = (status, message) => Object.assign(new Error(message), { status, isPublic: true });
@@ -108,7 +108,7 @@ export async function markReviewed(req, { collection, id, locale }) {
   return { reviewed: true };
 }
 
-// beforeChange hook for pages and posts: a document with machine-translated text nobody has reviewed cannot be published.
+// beforeChange hook for pages, posts and events: a document with machine-translated text nobody has reviewed cannot be published.
 export function publishGuard(collection) {
   return async ({ data, originalDoc, req }) => {
     if (data?._status !== "published" || req.context?.machineTranslation) return data;

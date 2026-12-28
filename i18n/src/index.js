@@ -1,4 +1,4 @@
-import { markReviewed, MT_SLUG, publishGuard, translateDocument, translationStatus } from "./translate/service.js";
+import { markReviewed, MT_SLUG, publishGuard, TRANSLATABLE, translateDocument, translationStatus } from "./translate/service.js";
 import { checkDefaultLanguage, checkLanguages, checkPreviewLanguages, normaliseSiteLanguages, offeredBy, selectedSiteId, SYSTEM_DEFAULT, unionOffered } from "./languages.js";
 
 // Admin component paths are relative to apps/cms/src (the import map's baseDir); see the notifications plugin.
@@ -8,7 +8,6 @@ const TRANSLATE_BUTTON = "../../../plugins/i18n/src/admin/TranslateButton#Transl
 const SELECT = "../../../plugins/i18n/src/admin/LanguageSelect#LanguageSelect";
 
 // The collections whose items have a title in each language: the list shows which languages an item has text in.
-const TRANSLATED_LISTS = ["pages", "posts"];
 
 export const SLUG = "site-languages";
 // previewLanguages is public on purpose: the web app needs it to keep those languages away from visitors.
@@ -142,7 +141,7 @@ export default function i18nPlugin(incomingConfig, kit) {
         defaultValue: false,
         admin: {
           description:
-            "Adds a \"Translate\" button to pages and posts. When used, the text of that one page or post (never form submissions or visitor data) is sent to the translation service the server was set up with, and the result is saved as a draft that someone must review before it can be published. Off unless you switch it on. Not published on the site.",
+            "Adds a \"Translate\" button to pages, posts and events. When used, the text of that one page, post or event (never form submissions or visitor data) is sent to the translation service the server was set up with, and the result is saved as a draft that someone must review before it can be published. Off unless you switch it on. Not published on the site.",
           condition: (data) => Array.isArray(data?.languages) && data.languages.length > 1,
         },
       },
@@ -167,7 +166,7 @@ export default function i18nPlugin(incomingConfig, kit) {
   };
 
   const collections = (incomingConfig.collections ?? []).map((collection) => {
-    if (!TRANSLATED_LISTS.includes(collection.slug)) return collection;
+    if (!TRANSLATABLE.includes(collection.slug)) return collection;
     const columns = collection.admin?.defaultColumns;
     return {
       ...collection,

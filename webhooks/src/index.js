@@ -7,7 +7,7 @@ import { allowPrivate } from "./request.js";
 // Outbound webhooks. Admins define endpoints (a URL, a secret, one site or all, which events); when content changes, Polysite
 // POSTs a small signed JSON message to each endpoint that wants it.
 //
-//  - capture: after-save and after-delete hooks on pages, posts, form submissions and media (capture.js). Pure rules about what
+//  - capture: after-save and after-delete hooks on pages, posts, events, form submissions and media (capture.js). Pure rules about what
 //    counts as an event live in events.js; the message carries ids, titles and links, never a document's content;
 //  - delivery: Payload's jobs queue, one job per attempt, exponential backoff, a delivery log, automatic switch-off after
 //    repeated failures (deliver.js, policy.js); requests are signed (sign.js) and SSRF-guarded (request.js);

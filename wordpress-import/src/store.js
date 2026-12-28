@@ -74,9 +74,6 @@ export async function createStore(payload, { siteId, importId }) {
       });
       return doc.id;
     },
-    async mediaExists(id) {
-      return Boolean(await store.getDoc("media", id));
-    },
 
     async findRedirect(fromPath) {
       return findOne("redirects", [{ fromPath: { equals: fromPath } }]);

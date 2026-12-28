@@ -104,7 +104,7 @@ try {
   ok("a webhook needs at least one event", noEvents.status === 400, `${noEvents.status}`);
 
   // ---- the endpoints --------------------------------------------------------------------------------------------------
-  const ALL = ["page.created", "page.updated", "page.published", "page.unpublished", "page.deleted", "post.created", "post.updated", "post.published", "post.unpublished", "post.deleted", "form.submitted", "media.uploaded"];
+  const ALL = ["page.created", "page.updated", "page.published", "page.unpublished", "page.deleted", "post.created", "post.updated", "post.published", "post.unpublished", "post.deleted", "event.created", "event.updated", "event.published", "event.unpublished", "event.deleted", "form.submitted", "media.uploaded"];
   await rx("POST", "/_config/a", { secret: SECRET });
   await rx("POST", "/_config/b", { secret: SECRET_OTHER });
   const a = await endpoint("a", { events: ALL });
@@ -190,6 +190,20 @@ try {
   ok("and a signed message that is replayed outside its window", replayed.status === 409, `${replayed.status}`);
   const restamped = await resend("forge", { headers: { "X-Polysite-Timestamp": String(Math.floor(Date.now() / 1000)) } });
   ok("re-stamping a captured message does not help: the timestamp is part of the signature", restamped.status === 401, `${restamped.status}`);
+
+  // ---- an event of the events plugin, when it is installed ------------------------------------------------------------
+  if ((await api("GET", "/api/events?limit=1", { token: admin })).status === 200) {
+    const eventSlug = `wh-event-${stamp}`;
+    const event = await create("events", { title: `Webhook event ${stamp}`, slug: eventSlug, site: SITE_ID, startsAt: "2030-05-01T18:00:00.000Z", onlineUrl: `https://meet.example.test/${BODY_MARKER}`, _status: "draft" });
+    const eventCreated = await step();
+    ok("a new event sends event.created", event.status === 201 && eventCreated?.event === "event.created", `${event.status} ${JSON.stringify(event.json)?.slice(0, 200)} ${eventCreated?.event}`);
+    await api("PATCH", `/api/events/${event.id}`, { token: admin, body: { _status: "published" } });
+    const eventPublished = await step();
+    ok("publishing it sends event.published with its public address", eventPublished?.event === "event.published" && eventPublished?.body?.data?.publicUrl?.endsWith(`/${eventSlug}`), JSON.stringify(eventPublished)?.slice(0, 300));
+    ok("without its online meeting link", !eventCreated?.raw.includes(BODY_MARKER) && !eventPublished?.raw.includes(BODY_MARKER));
+    await api("DELETE", `/api/events/${event.id}`, { token: admin });
+    ok("deleting it sends event.deleted", (await step())?.event === "event.deleted");
+  } else console.log("skip an event's messages: the events plugin is not installed");
 
   // ---- other kinds of events -----------------------------------------------------------------------------------------
   const form = await create("forms", {

@@ -134,6 +134,7 @@ test("running the same import again updates in place: nothing is duplicated", as
   assert.equal(s.updated.pages, 4);
   assert.equal(s.updated.posts, 2);
   assert.equal(mediaHits.length, hitsBefore, "no image was downloaded again");
+  for (const post of store.cols.posts.values()) if (post.heroImage !== undefined) assert.equal(typeof post.heroImage, "number", "a reused image keeps the id's own type, which the database checks");
   assert.equal(store.state.nav.length, 3, "the menu was not added twice");
 });
 
@@ -155,7 +156,7 @@ test("an item deleted in Polysite is not brought back, except with Overwrite", a
   const store = memoryStore();
   await run(store);
   const post = store.bySlug("posts", "compost-workshop");
-  store.cols.posts.delete(post.id);
+  store.cols.posts.delete(String(post.id));
   const s = await run(store);
   assert.equal(s.skipped.deleted, 1);
   assert.equal(store.cols.posts.size, 1);
