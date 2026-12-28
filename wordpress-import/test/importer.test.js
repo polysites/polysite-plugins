@@ -258,3 +258,19 @@ test("a failing item is logged and the rest still import", async () => {
   assert.deepEqual(kinds(store, "pages"), ["about-us", "about-us/team", "landing"]);
   assert.ok(store.state.logs.some((l) => l.code === "item-failed" && /boom/.test(l.message)));
 });
+
+test("the dry run has finished saving its progress when it returns", async () => {
+  // A progress save that lands after the final one would put the status back to "analysing" for good.
+  let saving = 0;
+  await analyse({
+    openStream: () => Readable.from([xml]),
+    options: {},
+    store: memoryStore(),
+    onProgress: async () => {
+      saving++;
+      await new Promise((r) => setTimeout(r, 50));
+      saving--;
+    },
+  });
+  assert.equal(saving, 0);
+});

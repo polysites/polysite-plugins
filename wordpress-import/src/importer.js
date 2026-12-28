@@ -214,7 +214,7 @@ function conflictMessage(kind, slug) {
  */
 export async function analyse({ openStream, options, store, onProgress }) {
   const o = withDefaults(options);
-  onProgress?.({ phase: "reading", message: "Reading the export" });
+  await onProgress?.({ phase: "reading", message: "Reading the export" });
   const index = await buildIndex(openStream());
   const existingPages = await store.existingSlugs("pages");
   const existingPosts = store.hasPosts ? await store.existingSlugs("posts") : new Set();
@@ -230,7 +230,7 @@ export async function analyse({ openStream, options, store, onProgress }) {
   const attachmentsById = new Map([...index.attachments].map(([id, a]) => [id, a]));
   let bodies = 0;
 
-  onProgress?.({ phase: "inspecting", message: "Looking through the content" });
+  await onProgress?.({ phase: "inspecting", message: "Looking through the content" });
   for await (const part of readWxr(openStream())) {
     if (part.kind !== "item" || !selected.has(part.item.id) || (part.item.type !== "page" && part.item.type !== "post")) continue;
     const item = part.item;
