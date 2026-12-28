@@ -63,10 +63,10 @@ Add **Tickets** to the event (a code, a label, a price in dollars) and the RSVP 
 
 How an order goes:
 
-1. The visitor chooses tickets and gives their details. The server prices the order and **holds the places** (20 minutes). A person already registered with the same email is told so; someone retrying simply replaces their earlier attempt.
+1. The visitor chooses tickets and gives their details. The server prices the order and **holds the places** (20 minutes). A person already registered with the same email is told so; someone retrying in the same browser tab replaces their earlier attempt (the page sends that order's reference as `replaces`; knowing the email address alone is not enough). From another tab or device they wait until the first hold runs out.
 2. The payment provider's page takes the payment.
 3. The page says it went through, **and the server asks the provider whether it really did.** It must be a completed payment, for exactly the amount, tied to this order, and not already used for another. Only then are the places confirmed and the email sent. The browser is never believed on its own.
-4. If the provider can't be asked, the payment is kept as *reported* and checked again every minute; the places stay held. If the provider says it is not a completed payment of this amount, the order shows *payment problem* for a person to look at.
+4. If the provider can't be asked, the payment is kept as *reported* and checked again every minute; the places stay held, for a day from when the order was made at most. If the provider says it is not a completed payment of this amount, the order shows *payment problem* for a person to look at.
 5. Places held for orders nobody finishes are let go when the hold runs out, and the waiting list moves up.
 
 A paid event doesn't use the waiting list (a ticket is sold only while a place is free), and paid tickets can't be given back with the email link (that would need a refund, which is a person's job).

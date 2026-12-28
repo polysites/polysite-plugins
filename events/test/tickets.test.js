@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { buildMessage } from "../src/mail.js";
-import { providerFor, providersOf } from "../src/orders.js";
+import { completeOrder, createOrder, holdAfterReport, providerFor, providersOf } from "../src/orders.js";
+import { SLUGS } from "../src/slugs.js";
 import { contribution } from "../src/service.js";
 import { dollars, holdExpiry, isPaidEvent, newReference, priceOrder, publicTickets, ticketCsv, ticketTypes } from "../src/tickets.js";
 
@@ -131,6 +132,72 @@ test("the provider is the one the site names, or the only one installed, and oth
   assert.equal(providerFor(payloadWith({ alpha: a }), { paymentProvider: "nope" }), null, "a named one that is not installed");
   assert.equal(providerFor(payloadWith({}), null), null);
   assert.deepEqual(providersOf({ config: {} }), {});
+});
+
+// ---- held places --------------------------------------------------------------------------------------------------------------------
+
+const REF = "ABCDEFGHJKLM";
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+
+// Just enough of Payload for the order code: one buyer with one order, and a provider that answers `verdict`.
+function shop({ status = "pending", age = 0, verdict } = {}) {
+  const created = Date.now() - age;
+  const order = { id: 1, reference: REF, status, event: 7, rsvp: 5, provider: "mock", createdAt: new Date(created).toISOString(), holdExpiresAt: new Date(created + 20 * MINUTE).toISOString() };
+  const rsvp = { id: 5, status: "pending_payment" };
+  const orders = (where) => {
+    const wanted = where.and?.find((c) => c.status)?.status;
+    return !wanted || wanted.equals === order.status || wanted.in?.includes(order.status) ? [order] : [];
+  };
+  const payload = {
+    config: { custom: { polysitePayments: { mock: { id: "mock", verify: async () => verdict, begin: async () => ({}) } } } },
+    find: async ({ collection, where }) => {
+      const docs = collection === SLUGS.orders ? orders(where) : collection === SLUGS.rsvps ? [rsvp] : collection === SLUGS.stats ? [{ id: 1 }] : [];
+      return { docs, totalDocs: docs.length };
+    },
+    count: async ({ where }) => ({ totalDocs: orders(where).length }),
+    findByID: async () => ({ id: 7, site: { id: 1 } }),
+    update: async ({ collection, data }) => Object.assign(collection === SLUGS.orders ? order : rsvp, data),
+    create: async ({ collection, data }) => ({ id: collection === SLUGS.rsvps ? 6 : 2, ...data }),
+    db: { drizzle: {}, execute: async () => ({ rows: [{ confirmed_guests: 1 }] }) },
+  };
+  const buy = (replaces) =>
+    createOrder({ payload, event: { ...event(GALA), site: { id: 1 }, startsAt: new Date(Date.now() + 14 * DAY).toISOString(), rsvp: { open: true } }, site: { id: 1 }, requested: [{ code: "general", quantity: 1 }], person: { name: "A", email: "a@example.test" }, replaces });
+  return { payload, order, rsvp, buy };
+}
+
+test("saying it was paid, again and again, never holds places beyond a day from the start of the order", async () => {
+  for (const status of ["unverified", "mismatch"]) {
+    const { payload, order } = shop({ verdict: { status }, age: 5 * MINUTE });
+    const limit = new Date(order.createdAt).getTime() + DAY;
+    for (let i = 0; i < 3; i++) {
+      await completeOrder({ payload, reference: REF, transaction: {} });
+      assert.equal(new Date(order.holdExpiresAt).getTime(), limit, status);
+    }
+  }
+  const old = { createdAt: new Date(0).toISOString(), holdExpiresAt: new Date(2 * DAY).toISOString() };
+  assert.equal(holdAfterReport(old), old.holdExpiresAt, "a hold that is already longer is not cut short");
+});
+
+test("an order can only be replaced by someone who holds its reference", async () => {
+  for (const replaces of [undefined, "", "MLKJHGFEDCBA", { $ne: null }]) {
+    const { order, rsvp, buy } = shop();
+    const out = await buy(replaces);
+    assert.deepEqual([out.ok, out.status, out.reason], [false, 409, "in-progress"]);
+    assert.deepEqual([order.status, rsvp.status], ["pending", "pending_payment"], "the first order is untouched");
+  }
+  const { order, rsvp, buy } = shop();
+  assert.equal((await buy(REF)).ok, true, "the buyer themselves can start again");
+  assert.deepEqual([order.status, rsvp.status], ["expired", "cancelled"]);
+});
+
+test("an order whose payment was reported is never replaced, even with its reference", async () => {
+  for (const status of ["payment_reported", "payment_problem"]) {
+    const { order, rsvp, buy } = shop({ status });
+    const out = await buy(REF);
+    assert.deepEqual([out.ok, out.status], [false, 409]);
+    assert.deepEqual([order.status, rsvp.status], [status, "pending_payment"]);
+  }
 });
 
 // ---- the email --------------------------------------------------------------------------------------------------------------------

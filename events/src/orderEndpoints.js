@@ -58,7 +58,7 @@ export const orderCreateEndpoint = {
 
     const site = event.site;
     const consentStatement = event.rsvp?.consentLabel ? [`Checkbox: "${event.rsvp.consentLabel}"`, site.privacyPolicyUrl ? `Privacy policy: ${site.privacyPolicyUrl}` : ""].filter(Boolean).join(" ") : null;
-    const result = await createOrder({ payload: req.payload, event, site, requested: Array.isArray(body.items) ? body.items.slice(0, 20) : [], person: checked.value, consent: body.consent === true, consentStatement });
+    const result = await createOrder({ payload: req.payload, event, site, requested: Array.isArray(body.items) ? body.items.slice(0, 20) : [], person: checked.value, consent: body.consent === true, consentStatement, replaces: body.replaces });
     if (!result.ok) return json({ message: result.message, code: result.reason }, result.status);
     return json({
       ok: true,

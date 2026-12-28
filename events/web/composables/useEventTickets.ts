@@ -43,6 +43,21 @@ export function formatMoney(cents: number, currency = "CAD", locale = "en-CA"): 
   }
 }
 
+// The order this tab started last, so the same person can change it and start again (also after a reload). Storage may be blocked.
+const lastOrderKey = (eventId: string | number) => `polysite-event-order-${eventId}`;
+function lastOrder(eventId: string | number): string | undefined {
+  try {
+    return sessionStorage.getItem(lastOrderKey(eventId)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+function rememberOrder(eventId: string | number, reference: string) {
+  try {
+    sessionStorage.setItem(lastOrderKey(eventId), reference);
+  } catch {}
+}
+
 export function useEventTickets(eventId: () => string | number, getFrame: () => HTMLIFrameElement | null | undefined) {
   const api = useRuntimeConfig().public.apiBase as string;
   const t = useT();
@@ -110,9 +125,11 @@ export function useEventTickets(eventId: () => string | number, getFrame: () => 
           data: { name: values.name, email: values.email, phone: values.phone, [def.honeypot]: honeypot.value },
           consent: consent.value,
           token: def.token,
+          replaces: lastOrder(def.event.id),
         },
       });
       order.value = res;
+      rememberOrder(def.event.id, res.reference);
       step.value = "pay";
     } catch (err) {
       const e = err as { data?: { message?: string; errors?: Record<string, string>; code?: string } };

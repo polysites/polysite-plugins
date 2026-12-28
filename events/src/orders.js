@@ -48,7 +48,7 @@ async function releaseRsvp(payload, rsvpId, reason) {
  * Starts an order: checks the event can sell, prices the tickets, holds the places, and asks the provider for its checkout.
  * Resolves { ok: true, order, checkout } or { ok: false, reason, message, status } with nothing held.
  */
-export async function createOrder({ payload, event, site, requested, person, consentStatement, consent }) {
+export async function createOrder({ payload, event, site, requested, person, consentStatement, consent, replaces }) {
   const settings = await settingsFor(payload, idOf(event.site));
   const provider = providerFor(payload, settings);
   if (!provider) return { ok: false, reason: "no-payments", status: 503, message: "Ticket sales aren't available right now." };
@@ -71,9 +71,14 @@ export async function createOrder({ payload, event, site, requested, person, con
   const earlier = existing.docs[0];
   if (earlier && earlier.status !== "pending_payment") return { ok: false, reason: "already", status: 409, message: "This email address already has a place at this event." };
   if (earlier?.status === "pending_payment") {
-    // They came back before the hold ran out: let the first attempt go and start again, so they never hold two sets of places.
+    // Once a payment was reported for them, those places may already be paid for: only the provider, staff or time lets them go.
+    const reported = await payload.count({ collection: SLUGS.orders, where: { and: [{ rsvp: { equals: earlier.id } }, { status: { in: ["payment_reported", "payment_problem"] } }] }, overrideAccess: true });
+    if (reported.totalDocs > 0) return { ok: false, reason: "already", status: 409, message: "A payment for this email address is still being checked. Please contact the organizers if you need help." };
     const pending = await payload.find({ collection: SLUGS.orders, where: { and: [{ rsvp: { equals: earlier.id } }, { status: { equals: "pending" } }] }, limit: 10, depth: 0, overrideAccess: true });
     if (pending.totalDocs >= MAX_PENDING_PER_EMAIL) return { ok: false, reason: "too-many", status: 429, message: "Please finish or wait for your earlier attempts to expire, then try again." };
+    // Knowing someone's email address is not enough to drop their order: whoever replaces it must hold its reference.
+    if (pending.docs.some((o) => o.reference !== replaces)) return { ok: false, reason: "in-progress", status: 409, message: "An order for this email address is already in progress. Please finish it, or try again in about 20 minutes." };
+    // They came back before the hold ran out: let the first attempt go and start again, so they never hold two sets of places.
     for (const o of pending.docs) await payload.update({ collection: SLUGS.orders, id: o.id, data: { status: "expired", note: "Replaced by a new attempt." }, overrideAccess: true });
     await releaseRsvp(payload, earlier.id, "Replaced by a new attempt.");
   }
@@ -134,6 +139,12 @@ export async function createOrder({ payload, event, site, requested, person, con
 
 const HOLD_AFTER_REPORT_MS = 24 * 60 * 60 * 1000;
 
+/** Until when places stay held after someone says they paid: a day from when the order was MADE, so saying it again adds nothing. */
+export function holdAfterReport(order) {
+  const dayFromStart = new Date(order.createdAt).getTime() + HOLD_AFTER_REPORT_MS;
+  return new Date(Math.max(dayFromStart, new Date(order.holdExpiresAt).getTime())).toISOString();
+}
+
 /** The order is paid: the RSVP becomes a confirmed one (its places were already counted) and the buyer is told. */
 export async function markPaid({ payload, order, providerRef, detail, by }) {
   const updated = await payload.update({ collection: SLUGS.orders, id: order.id, data: { status: "paid", paidAt: new Date().toISOString(), providerRef: providerRef ?? order.providerRef ?? null, note: [detail, by ? `Marked paid by ${by}.` : ""].filter(Boolean).join(" ") || null }, overrideAccess: true });
@@ -184,7 +195,7 @@ export async function completeOrder({ payload, reference, transaction }) {
   await payload.update({
     collection: SLUGS.orders,
     id: order.id,
-    data: { status: state, providerRef: verdict.providerRef ?? order.providerRef ?? null, note: String(verdict.detail ?? "").slice(0, 500), attempts: (order.attempts ?? 0) + 1, holdExpiresAt: new Date(Date.now() + HOLD_AFTER_REPORT_MS).toISOString(), nextCheckAt: state === "payment_reported" ? new Date(Date.now() + RETRY_MS).toISOString() : null, lastTransaction: sanitizeTransaction(transaction) },
+    data: { status: state, providerRef: verdict.providerRef ?? order.providerRef ?? null, note: String(verdict.detail ?? "").slice(0, 500), attempts: (order.attempts ?? 0) + 1, holdExpiresAt: holdAfterReport(order), nextCheckAt: state === "payment_reported" ? new Date(Date.now() + RETRY_MS).toISOString() : null, lastTransaction: sanitizeTransaction(transaction) },
     overrideAccess: true,
   });
   return state === "payment_problem"
