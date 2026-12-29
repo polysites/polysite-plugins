@@ -9,6 +9,12 @@ const asDate = (value) => {
   return date && !Number.isNaN(date.getTime()) ? date : null;
 };
 
+/** When an event is over: its end, or an hour after its start when it has none. */
+export function endOf(event) {
+  const start = asDate(event?.startsAt);
+  return asDate(event?.endsAt) ?? (start ? new Date(start.getTime() + 60 * 60 * 1000) : null);
+}
+
 /**
  * Where an event stands for someone who wants to come.
  *   "upcoming"  RSVPs are not open yet
@@ -23,8 +29,7 @@ export function availability(event, stats = {}, now = new Date()) {
   const confirmed = Number(stats.confirmedGuests ?? 0);
   const capacity = Number.isFinite(Number(rsvp.capacity)) && rsvp.capacity !== null && rsvp.capacity !== undefined && rsvp.capacity !== "" ? Number(rsvp.capacity) : null;
   const spotsLeft = capacity === null ? null : Math.max(0, capacity - confirmed);
-  const start = asDate(event?.startsAt);
-  const end = asDate(event?.endsAt) ?? (start ? new Date(start.getTime() + 60 * 60 * 1000) : null);
+  const end = endOf(event);
   const opens = asDate(rsvp.opensAt);
   const closes = asDate(rsvp.closesAt);
 

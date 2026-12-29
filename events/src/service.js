@@ -1,6 +1,6 @@
 import { applyDelta, claimConfirmed, readStats } from "./db.js";
 import { buildMessage, sendMessage } from "./mail.js";
-import { availability } from "./rsvp.js";
+import { availability, endOf } from "./rsvp.js";
 import { cancelToken, dedupeKey, TtlCache } from "./spam.js";
 import { eventsPath } from "./urls.js";
 import { SLUGS } from "./slugs.js";
@@ -134,6 +134,9 @@ export async function promoteWaitlist({ payload, eventId, req }) {
   const tx = req ? { req } : {};
   const event = await payload.findByID({ collection: SLUGS.events, id: eventId, depth: 0, draft: false, overrideAccess: true, ...tx }).catch(() => null);
   if (!event || event._status === "draft") return [];
+  // Nobody is told they have a place at an event that is over (someone's details were erased afterwards, say).
+  const end = endOf(event);
+  if (end && end < new Date()) return [];
   const site = await payload.findByID({ collection: "sites", id: idOf(event.site), depth: 0, overrideAccess: true, ...tx }).catch(() => null);
   const promoted = [];
   for (let i = 0; i < 100; i++) {

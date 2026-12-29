@@ -22,6 +22,7 @@ Events with a free RSVP, a waiting list and, if you want, paid tickets. Each sit
    | **Payment provider** and **Currency** | Only for tickets; see below |
    | **Send a reminder the day before** | One email to everyone confirmed, about 24 hours before the start |
    | **Keep RSVPs for (days)** | RSVPs are deleted this long after the event ends. Default 180 |
+   | **Keep buyers' details on ticket orders for (days)** | The buyer's name, email address and phone number are removed from an order this long after the event ends; the order and its amounts stay. **Empty by default: they are kept.** Check how long you need them for refunds and tax receipts before setting it, because it can't be undone |
 
 > **After installing on an existing install:** roles you created earlier don't have the **Events** module. A Super Admin adds it under **Roles → Modules**.
 
@@ -92,7 +93,9 @@ Pages carry `poly-event*` class names a theme can restyle.
 - Email addresses are never shown publicly. A "give your place back" link names only the event and the size of the party.
 - The same protections as the core's forms apply to the public endpoints: a hidden trap field, a signed token that must be a moment old, and a rate limit per visitor address.
 - Visitors can see that an email address "already has a place" only by registering with it; the answer is the same for a new and an existing address.
-- **Not yet covered:** the core's privacy-request register (find, export and erase one person) looks at form submissions only. To erase someone from an event, delete their RSVP (and order) by hand. A core extension point for plugin data is the proper fix and is not built.
+- Ticket orders hold the buyer's name, email address, phone number and what the payment page reported. They are **kept until you set a period** in Event settings, or erase the person.
+- The core's **privacy requests** find, export and erase one person's RSVPs and orders (needs a core with this support; an older one looks at form submissions only). An RSVP is deleted and its place goes to the next in line; an order loses the buyer's details and keeps its reference, tickets, amounts and the payment provider's id. While an order's payment isn't settled, nothing is erased and staff are told which order to settle.
+- What was already sent to a payment provider or another system has to be erased there.
 
 ## How the places are counted
 

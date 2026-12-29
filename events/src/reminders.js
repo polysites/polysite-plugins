@@ -1,3 +1,5 @@
+import { anonymiseOrder, UNSETTLED } from "./personalData.js";
+import { endOf } from "./rsvp.js";
 import { notify } from "./service.js";
 import { SLUGS } from "./slugs.js";
 
@@ -83,4 +85,35 @@ export async function pruneRsvps(payload, now = new Date()) {
     console.error("[events] could not remove old RSVPs:", err?.message ?? err);
     return 0;
   }
+}
+
+/**
+ * Ticket orders keep their amounts for the accounts, but the buyer's details go a set number of days after the event, on sites that set
+ * a number in Event settings. Without one they are kept. An order whose payment is not settled is left alone.
+ */
+export async function pruneOrderDetails(payload, now = new Date()) {
+  let cleared = 0;
+  try {
+    for (const [site, settings] of await settingsBySite(payload)) {
+      const days = settings.orderRetentionDays;
+      if (!days) continue;
+      const before = new Date(now.getTime() - days * 24 * HOUR);
+      const found = await payload.find({
+        collection: SLUGS.orders,
+        where: { and: [{ site: { equals: site } }, { email: { exists: true } }, { status: { not_in: UNSETTLED } }, { "event.startsAt": { less_than: before.toISOString() } }] },
+        pagination: false,
+        depth: 1,
+        overrideAccess: true,
+      });
+      for (const order of found.docs) {
+        const end = endOf(order.event);
+        if (!end || end >= before) continue;
+        await anonymiseOrder({ payload, doc: order });
+        cleared++;
+      }
+    }
+  } catch (err) {
+    console.error("[events] could not remove old order details:", err?.message ?? err);
+  }
+  return cleared;
 }

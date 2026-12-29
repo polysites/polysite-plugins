@@ -339,6 +339,27 @@ To appear where the bundled plugins do, under **Administration → Site features
 but only people who can manage site settings change it. A text shown to visitors that should differ per language goes through
 `kit.i18n.localizeNamed`.
 
+## Personal information
+
+A collection that holds people's details and belongs to a site takes part in the core's privacy requests (find, export and
+erase one person by email address) by declaring it:
+
+```js
+custom: {
+  polysite: {
+    personalData: {
+      emailField: "email", // a top-level field
+      toExport: (doc) => ({ name: doc.name, email: doc.email }), // what the person receives
+      eraseBlocked: (doc) => (doc.status === "pending" ? "Settle order 12 first." : undefined), // optional
+      erase: ({ payload, doc }) => payload.update({ /* ... */ }), // optional: without it the record is deleted
+    },
+  },
+},
+```
+
+`erase` must leave no email address behind. If any record is blocked, nothing of the request is erased and staff see the reason.
+An older core ignores the declaration.
+
 ## Database changes
 
 Every plugin ships **its own migrations** in `plugins/<slug>/migrations/`: plain ESM files named

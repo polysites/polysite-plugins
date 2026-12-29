@@ -233,6 +233,29 @@ const adminStats = await api("GET", "/api/event-stats", { token: admin });
 ok("even to an administrator, through the API", adminStats.status === 401 || adminStats.status === 403, adminStats.status);
 
 
+// ---- a person asks to be forgotten (the core's privacy requests) -----------------------------------------------------------------------
+const e11 = await createEvent({ rsvp: { open: true, capacity: 1, maxGuests: 1, waitlist: true } });
+await rsvp(e11.id, { name: "Erin Private", email: `Erin.${stamp}@Example.test`, guests: 1 });
+await rsvp(e11.id, { name: "Not Erin", email: `xerin.${stamp}@example.test`, guests: 1 });
+const privacy = await api("POST", "/api/privacy-requests", { token: admin, body: { site: SITE_ID, type: "erasure", status: "received", requesterEmail: `erin.${stamp}@example.test` } });
+const privacyPath = `/api/privacy/requests/${privacy.json?.doc?.id}`;
+const foundRsvps = await api("POST", `${privacyPath}/find`, { token: admin });
+ok("a privacy request finds the person's RSVP although the address was typed in capitals, and nobody else's", foundRsvps.json?.count === 1 && foundRsvps.json.byType?.RSVPs === 1, JSON.stringify(foundRsvps.json));
+const copy = await api("POST", `${privacyPath}/export`, { token: admin });
+ok("the copy for the person has their RSVP and the event's name", copy.json?.otherRecords?.length === 1 && copy.json.otherRecords[0].name === "Erin Private" && copy.json.otherRecords[0].event?.startsWith("Rally"), JSON.stringify(copy.json));
+ok("a visitor cannot ask for any of it", (await api("POST", `${privacyPath}/find`)).status === 401 && (await api("POST", `${privacyPath}/erase`)).status === 401);
+const erasedRsvp = await api("POST", `${privacyPath}/erase`, { token: admin });
+const left11 = await rsvpsOf(e11.id);
+ok("erasing deletes the RSVP and gives the place to the next in line", erasedRsvp.json?.erased === 1 && left11.length === 1 && left11[0].name === "Not Erin" && left11[0].status === "confirmed", `${JSON.stringify(erasedRsvp.json)} ${JSON.stringify(left11)}`);
+const e12 = await createEvent({ rsvp: { open: true, capacity: 1, maxGuests: 1, waitlist: true } });
+await rsvp(e12.id, { name: "Past One", email: `past1.${stamp}@example.test`, guests: 1 });
+await rsvp(e12.id, { name: "Past Two", email: `past2.${stamp}@example.test`, guests: 1 });
+await api("PATCH", `/api/events/${e12.id}`, { token: admin, body: { startsAt: iso(-3 * DAY), endsAt: iso(-3 * DAY + 3600_000), _status: "published" } });
+const privacyPast = await api("POST", "/api/privacy-requests", { token: admin, body: { site: SITE_ID, type: "erasure", status: "received", requesterEmail: `past1.${stamp}@example.test` } });
+await api("POST", `/api/privacy/requests/${privacyPast.json?.doc?.id}/erase`, { token: admin });
+const left12 = await rsvpsOf(e12.id);
+ok("after the event, erasing someone does not tell the waiting list they have a place", left12.length === 1 && left12[0].status === "waitlisted", JSON.stringify(left12));
+
 // ---- deleting an event ---------------------------------------------------------------------------------------------------------------
 const delWithRsvps = await api("DELETE", `/api/events/${e2.id}`, { token: admin });
 ok("an event with RSVPs is not deleted out from under them, and staff are told what to do", delWithRsvps.status === 409 && /RSVP/.test(JSON.stringify(delWithRsvps.json)), `${delWithRsvps.status} ${JSON.stringify(delWithRsvps.json)}`);

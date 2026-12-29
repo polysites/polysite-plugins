@@ -1,4 +1,5 @@
 import { applyDelta } from "./db.js";
+import { orderPersonalData, rsvpPersonalData } from "./personalData.js";
 import { availability, HARD_MAX_GUESTS, redirectProblem } from "./rsvp.js";
 import { availabilityOf, contribution, forgetAvailability, promoteWaitlist } from "./service.js";
 import { MODULE, SLUGS } from "./slugs.js";
@@ -208,7 +209,7 @@ export function buildCollections(kit) {
   const rsvps = {
     slug: SLUGS.rsvps,
     labels: { singular: "RSVP", plural: "RSVPs" },
-    custom: { polysite: { module: MODULE, icon: RSVPS_ICON } },
+    custom: { polysite: { module: MODULE, icon: RSVPS_ICON, personalData: rsvpPersonalData } },
     admin: {
       useAsTitle: "name",
       defaultColumns: ["name", "email", "event", "guests", "status", "createdAt"],
@@ -326,12 +327,12 @@ export function buildCollections(kit) {
   const orders = {
     slug: SLUGS.orders,
     labels: { singular: "Ticket order", plural: "Ticket orders" },
-    custom: { polysite: { module: MODULE, icon: ORDERS_ICON } },
+    custom: { polysite: { module: MODULE, icon: ORDERS_ICON, personalData: orderPersonalData } },
     admin: {
       useAsTitle: "reference",
       defaultColumns: ["reference", "name", "event", "status", "totalCents", "createdAt"],
       group: "Content",
-      description: "Tickets bought for events. Money amounts are in cents (2500 is 25.00). A payment the provider could not confirm shows here, with buttons to check it again or to settle it by hand.",
+      description: "Tickets bought for events. Money amounts are in cents (2500 is 25.00). A payment the provider could not confirm shows here, with buttons to check it again or to settle it by hand. An order without a name had its personal details removed: the amounts stay for your accounts.",
     },
     defaultSort: "-createdAt",
     access: {

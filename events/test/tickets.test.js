@@ -3,8 +3,10 @@ import { test } from "node:test";
 
 import { buildMessage } from "../src/mail.js";
 import { completeOrder, createOrder, holdAfterReport, providerFor, providersOf } from "../src/orders.js";
+import { orderPersonalData, rsvpPersonalData } from "../src/personalData.js";
+import { pruneOrderDetails } from "../src/reminders.js";
 import { SLUGS } from "../src/slugs.js";
-import { contribution } from "../src/service.js";
+import { contribution, promoteWaitlist } from "../src/service.js";
 import { dollars, holdExpiry, isPaidEvent, newReference, priceOrder, publicTickets, ticketCsv, ticketTypes } from "../src/tickets.js";
 
 process.env.PAYLOAD_SECRET = "test-secret-for-the-events-plugin";
@@ -198,6 +200,50 @@ test("an order whose payment was reported is never replaced, even with its refer
     assert.deepEqual([out.ok, out.status], [false, 409]);
     assert.deepEqual([order.status, rsvp.status], [status, "pending_payment"]);
   }
+});
+
+// ---- personal details --------------------------------------------------------------------------------------------------------------
+
+test("erasing a buyer clears who they are and keeps the accounts; not while a payment is unsettled", async () => {
+  const { payload, order } = shop({ status: "paid" });
+  Object.assign(order, { name: "A", email: "a@example.test", phone: "1", lastTransaction: { name: "A" }, totalCents: 2500, providerRef: "9" });
+  assert.equal(orderPersonalData.eraseBlocked(order), undefined);
+  await orderPersonalData.erase({ payload, doc: order });
+  assert.deepEqual([order.name, order.email, order.phone, order.lastTransaction], [null, null, null, null]);
+  assert.deepEqual([order.reference, order.status, order.totalCents, order.providerRef], [REF, "paid", 2500, "9"]);
+  for (const status of ["pending", "payment_reported", "payment_problem"]) assert.match(orderPersonalData.eraseBlocked({ status, reference: REF }), new RegExp(REF));
+  for (const status of ["paid", "expired", "refunded"]) assert.equal(orderPersonalData.eraseBlocked({ status, reference: REF }), undefined);
+});
+
+test("a person's copy names the event and leaves out internal keys", () => {
+  const out = rsvpPersonalData.toExport({ name: "A", email: "a@example.test", status: "confirmed", dedupeKey: "secret", event: { title: "Gala", startsAt: "2026-01-01T00:00:00Z" } });
+  assert.equal(out.event, "Gala");
+  assert.equal(JSON.stringify(out).includes("secret"), false);
+});
+
+test("buyers' details go only on sites that set a period, and only once the event ended that long ago", async () => {
+  const now = new Date("2026-06-01T00:00:00Z");
+  const ago = (days) => new Date(now.getTime() - days * DAY).toISOString();
+  const cleared = [];
+  const searched = [];
+  const payload = {
+    find: async ({ collection, where }) => {
+      if (collection === SLUGS.settings) return { docs: [{ site: 1, orderRetentionDays: 30 }, { site: 2, orderRetentionDays: null }] };
+      searched.push(where.and[0].site.equals);
+      return { docs: [{ id: 1, event: { startsAt: ago(40) } }, { id: 2, event: { startsAt: ago(40), endsAt: ago(10) } }, { id: 3, event: null }] };
+    },
+    update: async ({ id, data }) => cleared.push([id, data.email]),
+  };
+  assert.equal(await pruneOrderDetails(payload, now), 1);
+  assert.deepEqual(cleared, [[1, null]], "an event that ran on until ten days ago is not old enough");
+  assert.deepEqual(searched, ["1"], "a site without a period keeps its orders as they are");
+});
+
+test("nobody is moved off the waiting list of an event that is over", async () => {
+  let looked = false;
+  const payload = { findByID: async () => ({ id: 7, site: 1, _status: "published", startsAt: new Date(Date.now() - 2 * DAY).toISOString(), rsvp: { open: true } }), find: async () => ((looked = true), { docs: [] }) };
+  assert.deepEqual(await promoteWaitlist({ payload, eventId: 7 }), []);
+  assert.equal(looked, false);
 });
 
 // ---- the email --------------------------------------------------------------------------------------------------------------------

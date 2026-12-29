@@ -2,7 +2,7 @@ import { buildCollections } from "./collections.js";
 import { endpoints } from "./endpoints.js";
 import { buildOrderEndpoints } from "./orderEndpoints.js";
 import { expireOrders, retryReported } from "./orders.js";
-import { pruneRsvps, sendDueReminders } from "./reminders.js";
+import { pruneOrderDetails, pruneRsvps, sendDueReminders } from "./reminders.js";
 import { checkEventsPath, DEFAULT_EVENTS_LABEL, DEFAULT_EVENTS_PATH, DEFAULT_PER_PAGE } from "./urls.js";
 
 // What of a site's event settings the public site may read. The core attaches these to the site the web app already fetches, as
@@ -83,6 +83,14 @@ export default function eventsPlugin(incomingConfig, kit) {
         max: 3650,
         admin: { description: "RSVPs hold names and email addresses. They are deleted this many days after the event ends. The events themselves stay." },
       },
+      {
+        name: "orderRetentionDays",
+        type: "number",
+        label: "Keep buyers' details on ticket orders for (days)",
+        min: 1,
+        max: 3650,
+        admin: { description: "Ticket orders hold the buyer's name, email address and phone number. They are removed from the order this many days after the event ends; the order and its amounts stay for your accounts. Empty keeps them until you erase them with a privacy request. Check how long you must keep them for refunds and tax receipts first: this can't be undone." },
+      },
       { name: "resetEvents", type: "ui", admin: { components: { Field: "../../../plugins/events/src/admin/ResetEventSettings#ResetEventSettings" } } },
     ],
     custom: { polysite: { siteSettings: { key: "events", publicFields: PUBLIC_FIELDS } } },
@@ -95,9 +103,9 @@ export default function eventsPlugin(incomingConfig, kit) {
     endpoints: [...(incomingConfig.endpoints ?? []), ...endpoints, ...buildOrderEndpoints(kit)],
     onInit: async (payload) => {
       await previous?.(payload);
-      // Two light sweeps for a single-server install: reminders every ten minutes, old RSVPs every six hours.
+      // Two light sweeps for a single-server install: reminders every ten minutes, old personal details every six hours.
       const remind = () => sendDueReminders(payload).catch((err) => console.error("[events] reminder sweep failed:", err?.message ?? err));
-      const prune = () => pruneRsvps(payload);
+      const prune = () => Promise.all([pruneRsvps(payload), pruneOrderDetails(payload)]);
       // Every minute: let go of the places of orders nobody finished paying for, and look again at payments that could not be confirmed.
       const orders = () => Promise.all([expireOrders(payload), retryReported(payload)]).catch((err) => console.error("[events] order sweep failed:", err?.message ?? err));
       setInterval(orders, Number.parseInt(process.env.EVENTS_SWEEP_MS ?? "", 10) || 60 * 1000).unref?.();
