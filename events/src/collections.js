@@ -22,23 +22,12 @@ const clientError = (message, status = 400) => Object.assign(new Error(message),
 // The events, their RSVPs and a small table of counters, built from the toolkit the core passes every plugin (a plugin can't import
 // from the app). `site` is added to events and event-rsvps by the core, which scopes every collection a content-type plugin declares.
 export function buildCollections(kit) {
-  const { hasCapability, normalizeSlug, uniquePerSite, recordException, workflow, i18n } = kit;
+  const { hasCapability, normalizeSlug, uniquePerSite, workflow, i18n } = kit;
   const slugIsFreePerSite = uniquePerSite(SLUGS.events, "slug");
 
   // Anyone with the events:read capability sees drafts too; everyone else (visitors included) sees only what is published.
   const readAccess = ({ req: { user } }) => (hasCapability(user, "events", "read") ? true : { _status: { equals: "published" } });
   const validateSlug = (value, options) => (typeof value === "string" && RESERVED_EVENT_SLUGS.includes(value) ? `"${value}" is part of the events addresses. Choose another slug.` : slugIsFreePerSite(value, options));
-
-  async function revalidateSite() {
-    const url = process.env.NUXT_REVALIDATE_URL;
-    if (!url) return;
-    try {
-      await fetch(url, { method: "POST", headers: { "x-revalidate-secret": process.env.REVALIDATE_SECRET || "" } });
-    } catch (err) {
-      console.error("Failed to trigger frontend revalidation", err);
-      recordException(err);
-    }
-  }
 
   const events = {
     slug: SLUGS.events,
@@ -187,7 +176,6 @@ export function buildCollections(kit) {
       beforeChange: [workflow.publishRules(SLUGS.events, SLUGS.events)],
       afterChange: [
         async ({ doc, previousDoc, req }) => {
-          if (workflow.changesLiveSite({ isDraftSave: workflow.isDraftRequest(req.query) })) await revalidateSite();
           // Room was made (a larger capacity, or the limit removed): let the waiting list in.
           const before = previousDoc?.rsvp?.capacity;
           const after = doc?.rsvp?.capacity;
@@ -196,11 +184,6 @@ export function buildCollections(kit) {
             await promoteWaitlist({ payload: req.payload, eventId: doc.id, req }).catch((err) => console.error("[events] promoting the waiting list failed:", err?.message ?? err));
           }
           return doc;
-        },
-      ],
-      afterDelete: [
-        async ({ doc }) => {
-          if (doc?._status === "published") await revalidateSite();
         },
       ],
     },

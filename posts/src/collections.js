@@ -17,7 +17,7 @@ const CATEGORIES_ICON = { paths: ["M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h1
 const RESERVED_SLUGS = ["page", "category"];
 
 export function buildCollections(kit) {
-  const { hasCapability, normalizeSlug, uniquePerSite, recordException, workflow, i18n } = kit;
+  const { hasCapability, normalizeSlug, uniquePerSite, workflow, i18n } = kit;
   const slugIsFreePerSite = uniquePerSite("posts", "slug");
 
   // Anyone with the posts:read capability sees drafts too; everyone else (visitors included) sees only what is published.
@@ -25,18 +25,6 @@ export function buildCollections(kit) {
 
   const validateSlug = (value, options) =>
     typeof value === "string" && RESERVED_SLUGS.includes(value) ? `"${value}" is part of the news addresses. Choose another slug.` : slugIsFreePerSite(value, options);
-
-  async function revalidateSite() {
-    const url = process.env.NUXT_REVALIDATE_URL;
-    if (!url) return;
-    try {
-      await fetch(url, { method: "POST", headers: { "x-revalidate-secret": process.env.REVALIDATE_SECRET || "" } });
-    } catch (err) {
-      // Non-fatal: the save still succeeds, and the cache catches up on the next publish.
-      console.error("Failed to trigger frontend revalidation", err);
-      recordException(err);
-    }
-  }
 
   const posts = {
     slug: "posts",
@@ -141,18 +129,6 @@ export function buildCollections(kit) {
     hooks: {
       // Records the live version and enforces publish / unpublish permission (core workflow rules).
       beforeChange: [workflow.publishRules("posts", "posts")],
-      // Visitors see a cached copy of the site; tell it something changed. Covers publishing, editing a published
-      // post, taking one down; saving a draft changes nothing visitors can see, so it doesn't.
-      afterChange: [
-        async ({ req }) => {
-          if (workflow.changesLiveSite({ isDraftSave: workflow.isDraftRequest(req.query) })) await revalidateSite();
-        },
-      ],
-      afterDelete: [
-        async ({ doc }) => {
-          if (doc?._status === "published") await revalidateSite();
-        },
-      ],
     },
   };
 

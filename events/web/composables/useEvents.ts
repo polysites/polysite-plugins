@@ -26,6 +26,8 @@ function whenFilter(past: boolean, now: string): Record<string, string> {
 export async function useEventList(opts: { page: number; perPage: number; past: boolean }) {
   const hostname = useRequestURL().hostname;
   const lang = useSiteLanguage();
+  // A list changes with the clock and with every sign-up, so a page that shows one is only kept for a minute.
+  useResponseHeader("Cache-Control").value = "public, max-age=0, s-maxage=60";
   // Rounded to the minute so the server and the browser ask the same thing and the cached answer is shared.
   const now = new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString();
   const query: Record<string, string | number | boolean> = {

@@ -74,23 +74,10 @@ test("posts have drafts, version history and scheduled publishing, and follow th
   assert.equal(legacy.required, undefined);
 });
 
-test("editing needs the update permission, and the site is refreshed only when something live changed", async () => {
+test("editing needs the update permission", async () => {
   const [posts] = buildCollections(kit());
   assert.equal(await posts.access.update({ req: { user: { can: ["posts:update"] } } }), true);
   assert.equal(await posts.access.update({ req: { user: { can: ["posts:read"] } } }), false);
-  const calls = [];
-  const original = globalThis.fetch;
-  process.env.NUXT_REVALIDATE_URL = "http://web.test/revalidate";
-  globalThis.fetch = async (url) => (calls.push(url), { ok: true });
-  try {
-    await posts.hooks.afterChange[0]({ req: { query: { draft: "true" } } });
-    assert.equal(calls.length, 0, "saving a draft doesn't touch the public site");
-    await posts.hooks.afterChange[0]({ req: { query: {} } });
-    assert.equal(calls.length, 1);
-  } finally {
-    globalThis.fetch = original;
-    delete process.env.NUXT_REVALIDATE_URL;
-  }
 });
 
 test("'page' and 'category' can't be post slugs, and everything else goes through the per-site check", async () => {
