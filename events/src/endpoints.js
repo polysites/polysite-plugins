@@ -2,7 +2,7 @@ import { recount } from "./db.js";
 import { buildIcs, calendarLinks } from "./ics.js";
 import { availability, validateRsvp } from "./rsvp.js";
 import { availabilityOf, cancelRsvp, linksFor, promoteWaitlist, register, settingsFor } from "./service.js";
-import { checkToken, clientAddress, HONEYPOT_FIELD, issueToken, RateLimiter, readCancelToken } from "./spam.js";
+import { checkToken, clientAddress, HONEYPOT_FIELD, issueToken, RateLimiter, readCancelToken, secretFor } from "./spam.js";
 import { SLUGS } from "./slugs.js";
 import { formatWhen } from "./mail.js";
 import { providerFor } from "./orders.js";
@@ -44,8 +44,12 @@ const publicEvent = (event) => ({ id: event.id, title: event.title, startsAt: ev
 export const definitionEndpoint = {
   path: "/event-intake/:id",
   method: "get",
+  // The website may keep this and show it to everyone, with a token of its own for each visitor. A minute at most: registration opens
+  // and closes with the clock. The places left are reported when they change (service.js, forgetAvailability).
+  custom: { polysite: { live: { seconds: 60, tokenKey: () => secretFor("form-token") } } },
   handler: async (req) => {
-    if (!readLimiter.allow(clientAddress(req.headers))) return json({ message: "Too many requests." }, 429);
+    const forWebsite = Boolean(req.context?.forWebsite);
+    if (!forWebsite && !readLimiter.allow(clientAddress(req.headers))) return json({ message: "Too many requests." }, 429);
     const event = await loadEvent(req);
     if (!event) return json({ message: "Event not found." }, 404);
     const rsvp = event.rsvp ?? {};
@@ -53,7 +57,7 @@ export const definitionEndpoint = {
     const paid = isPaidEvent(event);
     return json({
       event: publicEvent(event),
-      availability: await availabilityOf(req.payload, event),
+      availability: await availabilityOf(req.payload, event, { fresh: forWebsite }),
       form: {
         askPhone: Boolean(rsvp.askPhone),
         phoneRequired: Boolean(rsvp.askPhone && rsvp.phoneRequired),

@@ -3,6 +3,7 @@ import { endpoints } from "./endpoints.js";
 import { buildOrderEndpoints } from "./orderEndpoints.js";
 import { expireOrders, retryReported } from "./orders.js";
 import { pruneOrderDetails, pruneRsvps, sendDueReminders } from "./reminders.js";
+import { reportChangesTo } from "./service.js";
 import { checkEventsPath, DEFAULT_EVENTS_LABEL, DEFAULT_EVENTS_PATH, DEFAULT_PER_PAGE } from "./urls.js";
 
 // What of a site's event settings the public site may read. The core attaches these to the site the web app already fetches, as
@@ -20,6 +21,7 @@ export const PUBLIC_FIELDS = ["label", "path", "perPage", "defaultTimeZone"];
 //
 // Removing the plugin deletes nothing: its tables stay in the database.
 export default function eventsPlugin(incomingConfig, kit) {
+  reportChangesTo(kit.liveChanged);
   const EventSettings = {
     slug: "event-settings",
     labels: { singular: "Event settings", plural: "Event settings" },

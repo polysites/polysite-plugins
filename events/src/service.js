@@ -27,7 +27,14 @@ export async function availabilityOf(payload, event, { fresh = false } = {}) {
   availabilityCache.set(key, stats);
   return availability(event, stats);
 }
-export const forgetAvailability = (eventId) => availabilityCache.delete(String(eventId));
+let tellWebsite = () => {};
+/** Set at start-up: how the core tells the website that a number it keeps has changed (kit.liveChanged). */
+export const reportChangesTo = (liveChanged) => void (tellWebsite = liveChanged ?? tellWebsite);
+/** To be called once the counts are stored. */
+export const forgetAvailability = (eventId) => {
+  availabilityCache.delete(String(eventId));
+  tellWebsite(`event-intake/${eventId}`);
+};
 
 /** The public addresses an email links to. */
 export function linksFor({ site, event, rsvp }) {

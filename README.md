@@ -221,6 +221,10 @@ From that the core:
 Collections of one type share a module (posts and post categories are both "posts"). Use the
 `kit` for role checks (`kit.hasCapability(user, "events", "update")`) in the access functions.
 
+A public endpoint that many visitors ask can let the website keep its answer, so looking doesn't reach the CMS: give it
+`custom: { polysite: { live: { seconds: 60 } } }`, call it from the browser as `/_live/<name>/<id>`, and call
+`kit.liveChanged("<name>/<id>")` once a change is stored. The answer must be the same for everyone; see `events` for one with a token.
+
 ### The web part
 
 If the type has public addresses, the plugin carries a `web/` folder: a **Nuxt layer**

@@ -25,8 +25,14 @@ export function usePageTranslations() {
   const path = computed(() => language.path.value || "/");
   const code = computed(() => language.code.value);
 
+  const key = computed(() => `page-translations-${hostname}-${code.value}-${path.value}`);
+  // On the first click Nuxt looks once more at the page being left, after dropping what came with it, and would ask the CMS. Keep that
+  // where the data of every page opened by a click is kept.
+  const { payload, static: opened } = useNuxtApp();
+  if (import.meta.client && key.value in payload.data) opened.data[key.value] ??= payload.data[key.value];
+
   return useAsyncData<PageIndexEntry | null>(
-    () => `page-translations-${hostname}-${code.value}-${path.value}`,
+    key,
     async () => {
       if (!language.multilingual.value) return null;
       const res = await $fetch<{ docs?: IndexDoc[] }>(`${base}/site-urls`, {

@@ -79,7 +79,7 @@ export function useEventTickets(eventId: () => string | number, getFrame: () => 
 
   async function load() {
     try {
-      definition.value = await $fetch<TicketDefinition>(`${api}/event-intake/${eventId()}`);
+      definition.value = await $fetch<TicketDefinition>(`/_live/event-intake/${eventId()}`);
     } catch {
       loadFailed.value = true;
     }

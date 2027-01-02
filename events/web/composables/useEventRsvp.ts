@@ -2,7 +2,7 @@ import type { RsvpDefinition } from "../types/events";
 import { canRegister, safeRedirect } from "../utils/eventFormat";
 
 // The logic behind the RSVP form, kept out of the visual component so a theme can style it however it likes and still get the same
-// behaviour: load the form's settings and the places left from the CMS, check the answers, send them, and show what the CMS says
+// behaviour: load the form's settings and the places left (the website keeps them, so looking never reaches the CMS), check the answers, send them, and show what the CMS says
 // back. See plugins/events/src/endpoints.js for the other half.
 //
 // The form is fetched in the browser, after the page loads, not baked into the cached page: the places left are always current and
@@ -26,7 +26,7 @@ export function useEventRsvp(eventId: () => string | number) {
 
   async function load() {
     try {
-      definition.value = await $fetch<RsvpDefinition>(`${api}/event-intake/${eventId()}`);
+      definition.value = await $fetch<RsvpDefinition>(`/_live/event-intake/${eventId()}`);
       if (values.guests > definition.value.form.maxGuests) values.guests = 1;
     } catch {
       loadFailed.value = true;
@@ -55,8 +55,11 @@ export function useEventRsvp(eventId: () => string | number) {
         return;
       }
       done.value = { status: res.status, message: res.message, duplicate: res.duplicate, calendar: res.calendar, icsUrl: res.icsUrl };
-      // The places left have changed: show the new number (the token is kept as it was; the form is done).
-      void $fetch<RsvpDefinition>(`${api}/event-intake/${def.event.id}`).then((fresh) => (definition.value = { ...fresh, token: def.token })).catch(() => {});
+      // The places left have changed, which the CMS reports within a second: show the new number (the token is kept as it was; the
+      // form is done).
+      setTimeout(() => {
+        void $fetch<RsvpDefinition>(`/_live/event-intake/${def.event.id}`).then((fresh) => (definition.value = { ...fresh, token: def.token })).catch(() => {});
+      }, 1_500);
     } catch (err) {
       const e = err as { data?: { message?: string; errors?: Record<string, string>; code?: string }; statusCode?: number };
       errors.value = e.data?.errors ?? {};

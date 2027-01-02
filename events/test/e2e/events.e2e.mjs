@@ -266,5 +266,33 @@ const delDraft = await api("DELETE", `/api/events/${draft.id}`, { token: admin }
 ok("an event nobody registered for can be deleted", delDraft.status === 200, delDraft.status);
 
 const failures = results.filter((r) => !r).length;
+// ---- what the page itself asks: the website's own copy, kept in Redis -----------------------------------------------------------
+if (process.env.WEB) {
+  const look = async (eventId, host = SITE_HOST) => {
+    const res = await fetch(`${process.env.WEB}/_live/event-intake/${eventId}`, { headers: { "X-Forwarded-Host": host } });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+  const e = await createEvent({ rsvp: { open: true, capacity: 2, maxGuests: 1, waitlist: false } });
+  const seen = await look(e.id);
+  await sleep(5);
+  const other = await look(e.id);
+  ok("the website shows the places left, with a token for each visitor", seen.json?.availability?.spotsLeft === 2 && seen.json.token !== other.json?.token, JSON.stringify(seen.json)?.slice(0, 200));
+  const taken = await rsvp(e.id, { name: "Live One", email: `live1.${stamp}@example.test`, guests: 1 }, { token: seen.json?.token });
+  ok("an RSVP with the website's token is accepted", taken.status === 200, JSON.stringify(taken.json));
+  await sleep(1300);
+  ok("and the place it took is gone from the website at once", (await look(e.id)).json?.availability?.spotsLeft === 1);
+  const [mine] = await rsvpsOf(e.id);
+  await api("PATCH", `/api/event-rsvps/${mine.id}`, { token: admin, body: { status: "cancelled" } });
+  await sleep(1300);
+  ok("a place given back shows again", (await look(e.id)).json?.availability?.spotsLeft === 2);
+  await api("PATCH", `/api/events/${e.id}`, { token: admin, body: { rsvp: { ...e.json.doc.rsvp, capacity: 5 } } });
+  await sleep(500);
+  ok("so does a larger capacity", (await look(e.id)).json?.availability?.spotsLeft === 5);
+  ok("another site's visitor gets nothing", (await look(e.id, OTHER_HOST)).status === 404);
+  await api("PATCH", `/api/events/${e.id}`, { token: admin, body: { _status: "draft" } });
+  await sleep(500);
+  ok("nor does anyone once the event is unpublished", (await look(e.id)).status === 404);
+}
+
 console.log(`\n${results.length - failures}/${results.length} checks passed`);
 process.exit(failures ? 1 : 0);
